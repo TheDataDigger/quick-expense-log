@@ -160,14 +160,51 @@
       flex-shrink: 0;
     }
 
-    #describe-message {
+    #describe-message,
+    #ask-message {
       margin: 8px 0 0;
       color: #55645e;
     }
 
-    #describe-message.problem {
+    #describe-message.problem,
+    #ask-message.problem {
       color: #a32020;
       font-weight: 600;
+    }
+
+    #ask-result {
+      margin-top: 16px;
+      overflow-wrap: anywhere;
+    }
+
+    /* Keeps the line breaks in the answer */
+    #ask-answer {
+      margin: 0;
+      white-space: pre-line;
+    }
+
+    .ask-warning {
+      margin: 8px 0 0;
+      color: #a32020;
+      font-weight: 600;
+    }
+
+    .ask-steps {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid #d8dfdc;
+      color: #55645e;
+      font-size: 0.9rem;
+    }
+
+    .ask-steps h3 {
+      margin: 0 0 4px;
+      font-size: 0.9rem;
+    }
+
+    #ask-steps {
+      margin: 0;
+      padding-left: 20px;
     }
 
     .row-message {
@@ -464,7 +501,8 @@
         </form>
 
         <!-- If you change the category or payment lists, also change them in
-             supabase/functions/parse-expense/index.ts and deploy it again. -->
+             supabase/functions/parse-expense/index.ts and
+             supabase/functions/ask-expenses/index.ts, and deploy both again. -->
         <form id="expense-form">
           <div class="form-grid">
             <div>
@@ -552,6 +590,29 @@
         </section>
       </div>
 
+      <!-- An AI agent answers from your expenses. It can only read them. -->
+      <section class="card">
+        <h2>Ask about my expenses</h2>
+        <form id="ask-form">
+          <label for="ask">Your question</label>
+          <div class="describe-row">
+            <input id="ask" type="text" maxlength="300" autocomplete="off" placeholder="e.g. How much did I spend on food last month?" required>
+            <button id="ask-button" type="submit">Ask</button>
+          </div>
+        </form>
+        <p id="ask-message" role="status" hidden></p>
+
+        <div id="ask-result" aria-live="polite" hidden>
+          <p id="ask-answer"></p>
+          <p id="ask-amount-warning" class="ask-warning" hidden>An amount in this answer does not match your expenses. Please check it with the totals on this page.</p>
+          <p id="ask-limit-warning" class="ask-warning" hidden>The AI used all 5 of its steps, so this answer may be incomplete.</p>
+          <div class="ask-steps">
+            <h3>Tools used</h3>
+            <ol id="ask-steps"></ol>
+          </div>
+        </div>
+      </section>
+
       <section class="card">
         <h2>Expenses</h2>
         <p id="empty-text">No expenses in this period.</p>
@@ -611,6 +672,15 @@
     const describeInput = document.getElementById("describe");
     const describeButton = document.getElementById("describe-button");
     const describeMessage = document.getElementById("describe-message");
+    const askForm = document.getElementById("ask-form");
+    const askInput = document.getElementById("ask");
+    const askButton = document.getElementById("ask-button");
+    const askMessage = document.getElementById("ask-message");
+    const askResult = document.getElementById("ask-result");
+    const askAnswer = document.getElementById("ask-answer");
+    const askAmountWarning = document.getElementById("ask-amount-warning");
+    const askLimitWarning = document.getElementById("ask-limit-warning");
+    const askSteps = document.getElementById("ask-steps");
     const viewButtons = document.querySelectorAll(".view-button");
 
     // All your expenses, copied from Supabase when the page loads.
@@ -1042,18 +1112,23 @@
       describeMessage.classList.toggle("problem", isProblem);
     }
 
-    // Turns an error from our Supabase function into simple words.
-    async function explainDescribeError(error) {
-      const aiBusy = "AI is busy, please fill in the form yourself.";
+    // What to say when "Fill the form" fails.
+    const DESCRIBE_PROBLEMS = {
+      busy: "AI is busy, please fill in the form yourself.",
+      offline: "Could not reach Supabase. Check your internet, or fill in the form yourself.",
+      missing: "Please describe your expense first.",
+      tooLong: "Please use 200 characters or fewer."
+    };
 
+    // Turns an error from one of our Supabase functions into simple words.
+    // problems holds the words to use, like DESCRIBE_PROBLEMS above.
+    async function explainAiError(error, problems) {
       if (error.name === "FunctionsFetchError") {
         // "AbortError" means we stopped waiting because it took too long.
-        return error.context?.name === "AbortError"
-          ? aiBusy
-          : "Could not reach Supabase. Check your internet, or fill in the form yourself.";
+        return error.context?.name === "AbortError" ? problems.busy : problems.offline;
       }
       if (error.name !== "FunctionsHttpError") {
-        return aiBusy;
+        return problems.busy;
       }
 
       const response = error.context;
@@ -1062,12 +1137,15 @@
       }
       const reply = await response.json().catch(() => null);
       if (reply?.code === "text_missing") {
-        return "Please describe your expense first.";
+        return problems.missing;
       }
       if (reply?.code === "text_too_long") {
-        return "Please use 200 characters or fewer.";
+        return problems.tooLong;
       }
-      return aiBusy;
+      if (reply?.code === "data_failed") {
+        return "Your expenses could not be read. Please try again.";
+      }
+      return problems.busy;
     }
 
     // Puts a value in a box. Leaves the box empty if the value does not fit it,
@@ -1145,7 +1223,7 @@
         }
       } catch (error) {
         console.error(error);
-        const problem = await explainDescribeError(error);
+        const problem = await explainAiError(error, DESCRIBE_PROBLEMS);
         if (userId === currentUserId) {
           showDescribeMessage(problem, true);
         }
@@ -1153,6 +1231,101 @@
         describeButton.disabled = false;
         describeButton.textContent = "Fill the form";
         addButton.disabled = false;
+      }
+    });
+
+    // ----- Asking about your expenses -----
+
+    // What to say when "Ask" fails.
+    const ASK_PROBLEMS = {
+      busy: "AI is busy, please try again in a few minutes.",
+      offline: "Could not reach Supabase. Check your internet.",
+      missing: "Please type a question first.",
+      tooLong: "Please use 300 characters or fewer."
+    };
+
+    // Shows a problem under the question box.
+    function showAskProblem(text) {
+      setText(askMessage, text);
+      askMessage.classList.toggle("problem", text !== "");
+    }
+
+    // Removes the last answer, the tools it used and any message.
+    function clearAnswer() {
+      showAskProblem("");
+      askResult.hidden = true;
+      askAnswer.textContent = "";
+      askSteps.replaceChildren();
+    }
+
+    // True for real dates like "2026-01-31". The AI can send a wrong one.
+    function isDateText(value) {
+      return /^\d{4}-\d{2}-\d{2}$/.test(value) && toDateText(toDate(value)) === value;
+    }
+
+    // Describes one use of a tool, like
+    // "get_total: 1–30 Nov 2026, Food, all payment modes → ₹1,250.50 from 6 expenses".
+    function describeStep(step) {
+      const input = step.input ?? {};
+      const { start_date: start, end_date: end } = input;
+      const inputs = [
+        isDateText(start) && isDateText(end) ? formatRange(start, end) : `${start} to ${end}`,
+        input.category ?? "all categories"
+      ];
+      if (step.tool === "get_total") {
+        inputs.push(input.payment_mode ?? "all payment modes");
+      }
+      return `${step.tool}: ${inputs.join(", ")} → ${step.result}`;
+    }
+
+    // Shows the answer and, under it, every tool the AI used.
+    // Everything is put in as plain text, never as HTML.
+    function showAnswer(reply) {
+      askAnswer.textContent = reply.answer;
+      askAmountWarning.hidden = reply.amounts_match;
+      askLimitWarning.hidden = !reply.stopped_early;
+
+      const lines = reply.steps.length > 0 ? reply.steps.map(describeStep) : ["No tools were used."];
+      askSteps.replaceChildren(...lines.map((line) => makeElement("li", "", line)));
+      askResult.hidden = false;
+    }
+
+    askForm.addEventListener("submit", async (event) => {
+      event.preventDefault(); // Stops the page from reloading.
+      clearAnswer();
+
+      const question = askInput.value.trim();
+      if (question === "") {
+        showAskProblem(ASK_PROBLEMS.missing);
+        return;
+      }
+
+      const userId = currentUserId;
+      askButton.disabled = true;
+      askButton.textContent = "Thinking…";
+
+      try {
+        // The AI may need several steps, so wait up to 75 seconds.
+        const { data, error } = await db.functions.invoke("ask-expenses", {
+          body: { question, today: getToday() },
+          timeout: 75000
+        });
+        if (error) {
+          throw error;
+        }
+        if (userId === currentUserId) { // If not, you signed out meanwhile.
+          showAnswer(data);
+        }
+      } catch (error) {
+        console.error(error);
+        const problem = await explainAiError(error, ASK_PROBLEMS);
+        if (userId === currentUserId) {
+          clearAnswer();
+          showAskProblem(problem);
+        }
+      } finally {
+        askButton.disabled = false;
+        askButton.textContent = "Ask";
       }
     });
 
@@ -1317,6 +1490,8 @@
       dateInput.value = getToday();
       describeForm.reset();
       showDescribeMessage("", false);
+      askForm.reset();
+      clearAnswer();
 
       userEmail.textContent = user ? user.email : "";
       account.hidden = !user;
