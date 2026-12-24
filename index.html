@@ -145,6 +145,31 @@
       font-weight: 600;
     }
 
+    #describe-form {
+      margin-bottom: 20px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid #d8dfdc;
+    }
+
+    .describe-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .describe-row button {
+      flex-shrink: 0;
+    }
+
+    #describe-message {
+      margin: 8px 0 0;
+      color: #55645e;
+    }
+
+    #describe-message.problem {
+      color: #a32020;
+      font-weight: 600;
+    }
+
     .row-message {
       color: #a32020;
       font-weight: 600;
@@ -371,6 +396,10 @@
         grid-template-columns: 1fr;
       }
 
+      .describe-row {
+        flex-direction: column;
+      }
+
       .outline-button {
         padding: 8px;
         font-size: 0.9rem;
@@ -424,6 +453,18 @@
       <section class="card">
         <h2>Add an expense</h2>
 
+        <!-- AI fills in the form below. It never saves anything. -->
+        <form id="describe-form">
+          <label for="describe">Describe your expense</label>
+          <div class="describe-row">
+            <input id="describe" type="text" maxlength="200" autocomplete="off" placeholder="e.g. auto 80 rupees yesterday by UPI" required>
+            <button id="describe-button" type="submit">Fill the form</button>
+          </div>
+          <p id="describe-message" role="status" hidden></p>
+        </form>
+
+        <!-- If you change the category or payment lists, also change them in
+             supabase/functions/parse-expense/index.ts and deploy it again. -->
         <form id="expense-form">
           <div class="form-grid">
             <div>
@@ -566,6 +607,10 @@
     const modeTotals = document.getElementById("mode-totals");
 
     const addButton = document.getElementById("add-button");
+    const describeForm = document.getElementById("describe-form");
+    const describeInput = document.getElementById("describe");
+    const describeButton = document.getElementById("describe-button");
+    const describeMessage = document.getElementById("describe-message");
     const viewButtons = document.querySelectorAll(".view-button");
 
     // All your expenses, copied from Supabase when the page loads.
@@ -989,6 +1034,128 @@
       }
     }
 
+    // ----- Filling the form with AI -----
+
+    // Shows a line under the describe box. Problems are shown in red.
+    function showDescribeMessage(text, isProblem) {
+      setText(describeMessage, text);
+      describeMessage.classList.toggle("problem", isProblem);
+    }
+
+    // Turns an error from our Supabase function into simple words.
+    async function explainDescribeError(error) {
+      const aiBusy = "AI is busy, please fill in the form yourself.";
+
+      if (error.name === "FunctionsFetchError") {
+        // "AbortError" means we stopped waiting because it took too long.
+        return error.context?.name === "AbortError"
+          ? aiBusy
+          : "Could not reach Supabase. Check your internet, or fill in the form yourself.";
+      }
+      if (error.name !== "FunctionsHttpError") {
+        return aiBusy;
+      }
+
+      const response = error.context;
+      if (response.status === 401) {
+        return "Your sign-in has ended. Please sign out and sign in again.";
+      }
+      const reply = await response.json().catch(() => null);
+      if (reply?.code === "text_missing") {
+        return "Please describe your expense first.";
+      }
+      if (reply?.code === "text_too_long") {
+        return "Please use 200 characters or fewer.";
+      }
+      return aiBusy;
+    }
+
+    // Puts a value in a box. Leaves the box empty if the value does not fit it,
+    // for example a category that is not in the dropdown.
+    function fillBox(box, value) {
+      box.value = value ?? "";
+      if (!box.validity.valid) {
+        box.value = "";
+      }
+    }
+
+    // Fills the expense form, and gives the message to show.
+    function fillForm(answer) {
+      // Start with an empty form, so old values do not mix with new ones.
+      form.reset();
+      showMessage("");
+      fillBox(amountInput, answer.amount);
+      fillBox(categoryInput, answer.category);
+      fillBox(modeInput, answer.payment_mode);
+      fillBox(dateInput, answer.spent_on);
+      fillBox(noteInput, answer.note);
+
+      const emptyBoxes = [
+        [amountInput, "amount"],
+        [categoryInput, "category"],
+        [modeInput, "mode of payment"]
+      ].filter(([box]) => box.value === "");
+
+      let text = "Form filled. Please check it, then click Add expense.";
+      if (emptyBoxes.length > 0) {
+        text += ` Not mentioned or not clear: ${emptyBoxes.map(([, name]) => name).join(", ")}.`;
+        emptyBoxes[0][0].focus();
+      }
+      if (dateInput.value === "") {
+        dateInput.value = getToday();
+        text += " Date not mentioned, so it is set to today.";
+      }
+      return text;
+    }
+
+    describeForm.addEventListener("submit", async (event) => {
+      event.preventDefault(); // Stops the page from reloading.
+
+      const text = describeInput.value.trim();
+      if (text === "") {
+        showDescribeMessage("Please describe your expense first.", true);
+        return;
+      }
+
+      const userId = currentUserId;
+      showDescribeMessage("", false);
+      describeButton.disabled = true;
+      describeButton.textContent = "Filling…";
+      addButton.disabled = true;
+
+      try {
+        // getToday() uses your computer's date, so "yesterday" is right in India.
+        const { data, error } = await db.functions.invoke("parse-expense", {
+          body: { text, today: getToday() },
+          timeout: 30000
+        });
+        if (error) {
+          throw error;
+        }
+        if (userId !== currentUserId) {
+          return; // You signed out while this was working.
+        }
+
+        const found = data.amount ?? data.category ?? data.payment_mode ?? data.spent_on;
+        if (found === null || found === undefined) {
+          showDescribeMessage('No expense details found. Try something like "lunch 250 by UPI".', true);
+        } else {
+          // This only fills the form. You click Add expense yourself.
+          showDescribeMessage(fillForm(data), false);
+        }
+      } catch (error) {
+        console.error(error);
+        const problem = await explainDescribeError(error);
+        if (userId === currentUserId) {
+          showDescribeMessage(problem, true);
+        }
+      } finally {
+        describeButton.disabled = false;
+        describeButton.textContent = "Fill the form";
+        addButton.disabled = false;
+      }
+    });
+
     // ----- Adding an expense -----
 
     // The browser checks the required boxes first. This runs only if they are fine.
@@ -999,6 +1166,7 @@
       showMessage("");
       addButton.disabled = true; // Stops a double click from saving twice.
       addButton.textContent = "Saving…";
+      describeButton.disabled = true;
 
       try {
         // The database fills in user_id by itself.
@@ -1025,6 +1193,8 @@
 
         form.reset();
         dateInput.value = getToday();
+        describeForm.reset();
+        showDescribeMessage("", false);
         amountInput.focus();
       } catch (error) {
         if (userId !== currentUserId) {
@@ -1040,6 +1210,7 @@
       } finally {
         addButton.disabled = false;
         addButton.textContent = "Add expense";
+        describeButton.disabled = false;
       }
     });
 
@@ -1144,6 +1315,8 @@
       signInForm.reset(); // Do not leave the password in the box.
       form.reset();
       dateInput.value = getToday();
+      describeForm.reset();
+      showDescribeMessage("", false);
 
       userEmail.textContent = user ? user.email : "";
       account.hidden = !user;
