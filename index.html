@@ -98,6 +98,60 @@
       outline: 3px solid #8fcbb3;
     }
 
+    button:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    .page-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 16px;
+      margin-bottom: 16px;
+    }
+
+    .page-header h1 {
+      margin: 0;
+    }
+
+    .account {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 12px;
+    }
+
+    #user-email {
+      color: #55645e;
+      font-size: 0.9rem;
+      overflow-wrap: anywhere;
+    }
+
+    .sign-in-card {
+      max-width: 400px;
+      margin: 0 auto;
+    }
+
+    .sign-in-fields {
+      display: grid;
+      gap: 14px;
+    }
+
+    #load-message {
+      margin: 0 0 12px;
+      color: #a32020;
+      font-weight: 600;
+    }
+
+    .row-message {
+      color: #a32020;
+      font-weight: 600;
+    }
+
+    #page-message,
+    #sign-in-message,
     #message {
       margin: 12px 0 0;
       color: #a32020;
@@ -148,14 +202,14 @@
       text-align: center;
     }
 
-    .period-button {
+    .outline-button {
       padding: 8px 14px;
       background: #ffffff;
       color: #17694c;
       border: 1px solid #17694c;
     }
 
-    .period-button:hover {
+    .outline-button:hover {
       background: #e8f3ee;
     }
 
@@ -317,7 +371,7 @@
         grid-template-columns: 1fr;
       }
 
-      .period-button {
+      .outline-button {
         padding: 8px;
         font-size: 0.9rem;
       }
@@ -326,108 +380,174 @@
 </head>
 <body>
   <main>
-    <h1>Quick Expense Log</h1>
+    <header class="page-header">
+      <h1>Quick Expense Log</h1>
+      <div id="account" class="account" hidden>
+        <span id="user-email"></span>
+        <button id="sign-out" class="outline-button" type="button">Sign out</button>
+      </div>
+    </header>
 
-    <section class="card">
-      <h2>Add an expense</h2>
+    <p id="opening-text" role="status">Opening your expense log…</p>
+    <p id="page-message" role="alert" hidden></p>
 
-      <form id="expense-form">
-        <div class="form-grid">
-          <div>
-            <label for="amount">Amount (₹)</label>
-            <input id="amount" type="number" min="0.01" max="999999999" step="0.01" inputmode="decimal" placeholder="0.00" required>
-          </div>
+    <!-- Shown only when you are signed out -->
+    <section id="sign-in-section" class="card sign-in-card" hidden>
+      <h2>Sign in</h2>
 
-          <div>
-            <label for="date">Date</label>
-            <input id="date" type="date" min="2000-01-01" max="9999-12-31" required>
-          </div>
-
-          <div>
-            <label for="category">Category</label>
-            <select id="category" required>
-              <option value="">Choose a category</option>
-              <option>Food</option>
-              <option>Groceries</option>
-              <option>Transport</option>
-              <option>Rent</option>
-              <option>Bills</option>
-              <option>Shopping</option>
-              <option>Health</option>
-              <option>Entertainment</option>
-              <option>Other</option>
-            </select>
-          </div>
-
-          <div>
-            <label for="mode">Mode of payment</label>
-            <select id="mode" required>
-              <option value="">Choose a mode</option>
-              <option>UPI</option>
-              <option>Cash</option>
-              <option>Credit Card</option>
-              <option>Debit Card</option>
-              <option>Net Banking</option>
-            </select>
-          </div>
-
-          <div class="full-width">
-            <label for="note">Note (optional)</label>
-            <input id="note" type="text" maxlength="100" placeholder="e.g. Lunch with a friend">
-          </div>
-
-          <div class="full-width">
-            <button type="submit">Add expense</button>
-          </div>
+      <form id="sign-in-form" class="sign-in-fields">
+        <div>
+          <label for="email">Email</label>
+          <input id="email" type="email" autocomplete="username" required>
         </div>
+
+        <div>
+          <label for="password">Password</label>
+          <input id="password" type="password" autocomplete="current-password" required>
+        </div>
+
+        <button id="sign-in-button" type="submit">Sign in</button>
       </form>
 
-      <p id="message" role="alert" hidden></p>
+      <p id="sign-in-message" role="alert" hidden></p>
     </section>
 
-    <section class="card">
-      <div class="view-bar" role="group" aria-label="Show totals by">
-        <button class="view-button" type="button" data-view="day">Day</button>
-        <button class="view-button" type="button" data-view="week">Week</button>
-        <button class="view-button" type="button" data-view="month">Month</button>
-        <button class="view-button" type="button" data-view="quarter">Quarter</button>
-        <button class="view-button" type="button" data-view="year">Year</button>
-      </div>
-
-      <div class="period-bar">
-        <button id="previous-period" class="period-button" type="button">Previous</button>
-        <h2 id="period-name" aria-live="polite"></h2>
-        <button id="next-period" class="period-button" type="button">Next</button>
-      </div>
-      <p class="period-total">
-        Total spent
-        <strong id="period-total">–</strong>
-      </p>
-      <p id="change" hidden></p>
-    </section>
-
-    <div id="totals" class="totals-grid" hidden>
-      <section class="card">
-        <h2>By category</h2>
-        <ul id="category-totals" class="bar-list"></ul>
-      </section>
-
-      <section class="card">
-        <h2>By mode of payment</h2>
-        <ul id="mode-totals" class="bar-list"></ul>
-      </section>
+    <!-- Shown while your expenses load, or if they could not be loaded -->
+    <p id="loading-text" role="status" hidden>Loading your expenses…</p>
+    <div id="load-problem" class="card" hidden>
+      <p id="load-message" role="alert"></p>
+      <button id="try-again" type="button">Try again</button>
     </div>
 
-    <section class="card">
-      <h2>Expenses</h2>
-      <p id="empty-text">No expenses in this period.</p>
-      <ul id="expense-list"></ul>
-    </section>
+    <!-- Shown only when you are signed in and your expenses have loaded -->
+    <div id="app" hidden>
+      <section class="card">
+        <h2>Add an expense</h2>
+
+        <form id="expense-form">
+          <div class="form-grid">
+            <div>
+              <label for="amount">Amount (₹)</label>
+              <input id="amount" type="number" min="0.01" max="999999999" step="0.01" inputmode="decimal" placeholder="0.00" required>
+            </div>
+
+            <div>
+              <label for="date">Date</label>
+              <input id="date" type="date" min="2000-01-01" max="9999-12-31" required>
+            </div>
+
+            <div>
+              <label for="category">Category</label>
+              <select id="category" required>
+                <option value="">Choose a category</option>
+                <option>Food</option>
+                <option>Groceries</option>
+                <option>Transport</option>
+                <option>Rent</option>
+                <option>Bills</option>
+                <option>Shopping</option>
+                <option>Health</option>
+                <option>Entertainment</option>
+                <option>Other</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="mode">Mode of payment</label>
+              <select id="mode" required>
+                <option value="">Choose a mode</option>
+                <option>UPI</option>
+                <option>Cash</option>
+                <option>Credit Card</option>
+                <option>Debit Card</option>
+                <option>Net Banking</option>
+              </select>
+            </div>
+
+            <div class="full-width">
+              <label for="note">Note (optional)</label>
+              <input id="note" type="text" maxlength="100" placeholder="e.g. Lunch with a friend">
+            </div>
+
+            <div class="full-width">
+              <button id="add-button" type="submit">Add expense</button>
+            </div>
+          </div>
+        </form>
+
+        <p id="message" role="alert" hidden></p>
+      </section>
+
+      <section class="card">
+        <div class="view-bar" role="group" aria-label="Show totals by">
+          <button class="view-button" type="button" data-view="day">Day</button>
+          <button class="view-button" type="button" data-view="week">Week</button>
+          <button class="view-button" type="button" data-view="month">Month</button>
+          <button class="view-button" type="button" data-view="quarter">Quarter</button>
+          <button class="view-button" type="button" data-view="year">Year</button>
+        </div>
+
+        <div class="period-bar">
+          <button id="previous-period" class="outline-button" type="button">Previous</button>
+          <h2 id="period-name" aria-live="polite"></h2>
+          <button id="next-period" class="outline-button" type="button">Next</button>
+        </div>
+        <p class="period-total">
+          Total spent
+          <strong id="period-total">–</strong>
+        </p>
+        <p id="change" hidden></p>
+      </section>
+
+      <div id="totals" class="totals-grid" hidden>
+        <section class="card">
+          <h2>By category</h2>
+          <ul id="category-totals" class="bar-list"></ul>
+        </section>
+
+        <section class="card">
+          <h2>By mode of payment</h2>
+          <ul id="mode-totals" class="bar-list"></ul>
+        </section>
+      </div>
+
+      <section class="card">
+        <h2>Expenses</h2>
+        <p id="empty-text">No expenses in this period.</p>
+        <ul id="expense-list"></ul>
+      </section>
+    </div>
   </main>
 
+  <!-- Supabase's code. "integrity" makes the browser refuse the file if it was changed. -->
+  <script
+    src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js"
+    integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p"
+    crossorigin="anonymous"></script>
+
   <script>
-    // The name our data is saved under in the browser.
-    const STORAGE_KEY = "quick-expense-log";
+    // The address of our Supabase project, and its publishable key.
+    // This key is made to be public. Never put a secret key in this file.
+    const SUPABASE_URL = "https://futmsrykmqlbwvsthqvp.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_tsiCNlLTHcj2q3nNi8tv6w_E2Okig4e";
+
+    const app = document.getElementById("app");
+    const account = document.getElementById("account");
+    const userEmail = document.getElementById("user-email");
+    const signOutButton = document.getElementById("sign-out");
+    const openingText = document.getElementById("opening-text");
+    const pageMessage = document.getElementById("page-message");
+    const signInSection = document.getElementById("sign-in-section");
+    const signInForm = document.getElementById("sign-in-form");
+    const emailInput = document.getElementById("email");
+    const passwordInput = document.getElementById("password");
+    const signInButton = document.getElementById("sign-in-button");
+    const signInMessage = document.getElementById("sign-in-message");
+
+    const loadingText = document.getElementById("loading-text");
+    const loadProblem = document.getElementById("load-problem");
+    const loadMessage = document.getElementById("load-message");
+    const tryAgainButton = document.getElementById("try-again");
 
     const form = document.getElementById("expense-form");
     const amountInput = document.getElementById("amount");
@@ -445,7 +565,11 @@
     const categoryTotals = document.getElementById("category-totals");
     const modeTotals = document.getElementById("mode-totals");
 
+    const addButton = document.getElementById("add-button");
     const viewButtons = document.querySelectorAll(".view-button");
+
+    // All your expenses, copied from Supabase when the page loads.
+    let allExpenses = [];
 
     // What is on screen: the kind of period, and one date inside that period.
     // The page starts on this month.
@@ -520,10 +644,15 @@
       return expenses.reduce((total, expense) => total + expense.amountPaise, 0);
     }
 
-    // Shows a problem under the form. Empty text hides it.
+    // Puts text into a message line. Empty text hides the line.
+    function setText(element, text) {
+      element.textContent = text;
+      element.hidden = text === "";
+    }
+
+    // Shows a problem under the expense form.
     function showMessage(text) {
-      message.textContent = text;
-      message.hidden = text === "";
+      setText(message, text);
     }
 
     // ----- Working out periods -----
@@ -624,23 +753,94 @@
       }
     }
 
-    // ----- Saving and loading -----
+    // ----- Talking to the database -----
 
-    // Reads the saved list. Gives an error if the saved data is damaged.
-    function loadExpenses() {
-      const savedText = localStorage.getItem(STORAGE_KEY);
-      if (savedText === null) {
-        return [];
-      }
-      const expenses = JSON.parse(savedText);
-      if (!Array.isArray(expenses)) {
-        throw new Error("Saved data is not a list");
-      }
-      return expenses;
+    // Turns a database row into the shape the rest of this page uses.
+    // We count in whole paise, so adding does not cause tiny decimal errors.
+    function fromRow(row) {
+      return {
+        id: row.id,
+        amountPaise: Math.round(Number(row.amount) * 100),
+        category: row.category,
+        mode: row.payment_mode,
+        date: row.spent_on,
+        note: row.note ?? ""
+      };
     }
 
-    function saveExpenses(expenses) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(expenses));
+    // Sends a request to Supabase. Gives up after 20 seconds.
+    async function send(request) {
+      const { data, error, count, status } = await request.abortSignal(AbortSignal.timeout(20000));
+      if (error) {
+        console.error(error);
+        throw new Error(explainDatabaseError(error, status), { cause: { status } });
+      }
+      return { data, count };
+    }
+
+    // Turns a database error into simple words.
+    function explainDatabaseError(error, status) {
+      if (!status) {
+        return "Could not reach Supabase. Check your internet.";
+      }
+      if (status === 401) {
+        return "Your sign-in has ended. Please sign out and sign in again.";
+      }
+      if (error.code === "42501") {
+        return "The database did not allow this. Check the table's rules in Supabase.";
+      }
+      if (error.code === "23514" || error.code === "22P02") {
+        return "The database does not accept one of these values. Check which categories and payment modes your table allows.";
+      }
+      return "Supabase had a problem. Please try again in a few minutes.";
+    }
+
+    // Gets every expense, oldest first. Supabase sends a limited number of rows
+    // at a time, so we keep asking until we have them all.
+    async function fetchAllExpenses() {
+      const rows = [];
+      let total = 0;
+      do {
+        const { data, count } = await send(
+          db.from("expenses")
+            .select("id, amount, category, payment_mode, spent_on, note", { count: "exact" })
+            .order("spent_on")
+            .order("created_at")
+            .order("id")
+            .range(rows.length, rows.length + 999)
+        );
+        if (data.length === 0) {
+          break;
+        }
+        rows.push(...data);
+        total = count;
+      } while (rows.length < total);
+      return rows.map(fromRow);
+    }
+
+    // Loads your expenses and then shows the page.
+    async function loadExpenses() {
+      const userId = currentUserId;
+      app.hidden = true;
+      loadProblem.hidden = true;
+      loadingText.hidden = false;
+
+      try {
+        const expenses = await fetchAllExpenses();
+        if (userId !== currentUserId) {
+          return; // You signed out while this was loading, so ignore it.
+        }
+        allExpenses = expenses;
+        showExpenses(allExpenses);
+        app.hidden = false;
+      } catch (error) {
+        if (userId !== currentUserId) {
+          return;
+        }
+        loadMessage.textContent = `Your expenses could not be loaded. ${error.message}`;
+        loadProblem.hidden = false;
+      }
+      loadingText.hidden = true;
     }
 
     // ----- Showing the list -----
@@ -763,6 +963,11 @@
           info.append(makeElement("div", "expense-details", expense.note));
         }
 
+        // Shows a problem here, next to the expense, if deleting fails.
+        const rowMessage = makeElement("div", "row-message", "");
+        rowMessage.setAttribute("role", "alert");
+        info.append(rowMessage);
+
         const deleteButton = makeElement("button", "delete-button", "Delete");
         deleteButton.type = "button";
         // Tells screen reader users which expense this button deletes.
@@ -770,7 +975,7 @@
           "aria-label",
           `Delete ${expense.category}, ${formatRupees(expense.amountPaise)}, ${formatDate(expense.date)}`
         );
-        deleteButton.addEventListener("click", () => deleteExpense(expense));
+        deleteButton.addEventListener("click", () => deleteExpense(expense, deleteButton, rowMessage));
 
         const side = makeElement("div", "expense-side", "");
         side.append(
@@ -787,76 +992,100 @@
     // ----- Adding an expense -----
 
     // The browser checks the required boxes first. This runs only if they are fine.
-    form.addEventListener("submit", (event) => {
+    form.addEventListener("submit", async (event) => {
       event.preventDefault(); // Stops the page from reloading.
 
-      const newExpense = {
-        id: `${Date.now()}-${Math.random()}`,
-        amountPaise: Math.round(Number(amountInput.value) * 100),
-        category: categoryInput.value,
-        date: dateInput.value,
-        note: noteInput.value.trim(),
-        mode: modeInput.value
-      };
+      const userId = currentUserId;
+      showMessage("");
+      addButton.disabled = true; // Stops a double click from saving twice.
+      addButton.textContent = "Saving…";
 
       try {
-        // Read the latest list first, in case the page is open in two tabs.
-        const expenses = loadExpenses();
-        expenses.push(newExpense);
-        saveExpenses(expenses);
-        anchorDate = newExpense.date; // Jump to the period with this expense.
-        showExpenses(expenses);
-      } catch (error) {
-        console.error(error);
-        showMessage("This expense was not saved. Your browser's saved data could not be read or updated.");
-        return; // Keep what was typed in the form.
-      }
+        // The database fills in user_id by itself.
+        const { data } = await send(
+          db.from("expenses")
+            .insert({
+              amount: Number(amountInput.value),
+              category: categoryInput.value,
+              payment_mode: modeInput.value,
+              spent_on: dateInput.value,
+              note: noteInput.value.trim()
+            })
+            .select("id, amount, category, payment_mode, spent_on, note")
+            .single()
+        );
+        if (userId !== currentUserId) {
+          return; // You signed out while this was saving.
+        }
 
-      showMessage("");
-      form.reset();
-      dateInput.value = getToday();
-      amountInput.focus();
+        const newExpense = fromRow(data);
+        allExpenses.push(newExpense);
+        anchorDate = newExpense.date; // Jump to the period with this expense.
+        showExpenses(allExpenses);
+
+        form.reset();
+        dateInput.value = getToday();
+        amountInput.focus();
+      } catch (error) {
+        if (userId !== currentUserId) {
+          return;
+        }
+        // What you typed stays in the form.
+        if (error.cause && !error.cause.status) {
+          // The connection broke, so we cannot tell if the expense got there.
+          showMessage(`${error.message} This expense may or may not have been saved. Refresh to check before adding it again.`);
+        } else {
+          showMessage(`This expense was not saved. ${error.message}`);
+        }
+      } finally {
+        addButton.disabled = false;
+        addButton.textContent = "Add expense";
+      }
     });
 
     // ----- Deleting an expense -----
 
-    function deleteExpense(expense) {
+    async function deleteExpense(expense, deleteButton, rowMessage) {
       const question = `Are you sure you want to delete this expense?\n\n` +
         `${expense.category}, ${formatRupees(expense.amountPaise)}, ${formatDate(expense.date)}`;
       if (!confirm(question)) {
         return; // You clicked Cancel, so nothing changes.
       }
 
+      const userId = currentUserId;
+      rowMessage.textContent = "";
+      deleteButton.disabled = true;
+      deleteButton.textContent = "Deleting…";
+
       try {
-        // Keep every expense except the one with this id.
-        const remaining = loadExpenses().filter((item) => item.id !== expense.id);
-        saveExpenses(remaining);
-        showExpenses(remaining);
-        showMessage("");
+        // Delete only the row with this id, and ask which rows were deleted.
+        const { data } = await send(
+          db.from("expenses").delete().eq("id", expense.id).select("id")
+        );
+        if (userId !== currentUserId) {
+          return; // You signed out while this was deleting.
+        }
+
+        if (data.length === 0) {
+          rowMessage.textContent = "Nothing was deleted. This expense may already be gone. Refresh to check.";
+        } else {
+          allExpenses = allExpenses.filter((item) => item.id !== expense.id);
+          showExpenses(allExpenses);
+        }
       } catch (error) {
-        console.error(error);
-        showMessage("This expense was not deleted. Your browser's saved data could not be read or updated.");
+        if (error.cause && !error.cause.status) {
+          // The connection broke, so we cannot tell if the delete got there.
+          rowMessage.textContent = `${error.message} This expense may or may not have been deleted. Refresh to check.`;
+        } else {
+          rowMessage.textContent = `This expense was not deleted. ${error.message}`;
+        }
+      } finally {
+        deleteButton.disabled = false;
+        deleteButton.textContent = "Delete";
       }
     }
 
     // ----- Changing the period -----
-
-    // Reads the saved expenses and shows the selected period.
-    function showSelectedPeriod() {
-      try {
-        showExpenses(loadExpenses());
-        showMessage("");
-      } catch (error) {
-        console.error(error);
-        showPeriodName();
-        periodTotal.textContent = "–";
-        change.hidden = true;
-        totals.hidden = true;
-        expenseList.replaceChildren();
-        emptyText.hidden = true;
-        showMessage("Your saved expenses could not be read. Nothing has been deleted or changed.");
-      }
-    }
 
     // step is -1 for the previous period and 1 for the next period.
     function changePeriod(step) {
@@ -864,7 +1093,7 @@
       // The day just before this period, or the day just after it.
       const nearbyDate = step < 0 ? addDays(period.start, -1) : addDays(period.end, 1);
       anchorDate = getPeriod(viewType, nearbyDate).start;
-      showSelectedPeriod();
+      showExpenses(allExpenses);
     }
 
     // newType is "day", "week", "month", "quarter" or "year".
@@ -873,7 +1102,7 @@
       // Stay on today if it is on screen. If not, use the first day on screen.
       anchorDate = isInPeriod(getToday(), period) ? getToday() : period.start;
       viewType = newType;
-      showSelectedPeriod();
+      showExpenses(allExpenses);
     }
 
     document.getElementById("previous-period").addEventListener("click", () => changePeriod(-1));
@@ -883,10 +1112,134 @@
       button.addEventListener("click", () => changeView(button.dataset.view));
     }
 
+    // ----- Signing in and out -----
+
+    // The id of the person signed in. It is null when nobody is,
+    // and undefined until we have checked for the first time.
+    let currentUserId;
+
+    // Shows the right part of the page: the sign-in form, or the expense log.
+    function showUser(user) {
+      const newUserId = user ? user.id : null;
+      if (newUserId === currentUserId) {
+        return; // Same person as before, so there is nothing to change.
+      }
+      // True if you were signed in and did not press "Sign out" yourself.
+      const endedByItself = Boolean(currentUserId) && !user && !signOutButton.disabled;
+      currentUserId = newUserId;
+
+      // Remove the last person's expenses from the page.
+      allExpenses = [];
+      viewType = "month";
+      anchorDate = getToday();
+      showExpenses(allExpenses);
+      showMessage("");
+      app.hidden = true;
+      loadingText.hidden = true;
+      loadProblem.hidden = true;
+
+      openingText.hidden = true;
+      setText(pageMessage, "");
+      setText(signInMessage, endedByItself ? "Your sign-in has ended. Please sign in again." : "");
+      signInForm.reset(); // Do not leave the password in the box.
+      form.reset();
+      dateInput.value = getToday();
+
+      userEmail.textContent = user ? user.email : "";
+      account.hidden = !user;
+      signInSection.hidden = Boolean(user);
+
+      if (user) {
+        // Wait a moment first: Supabase can freeze if we call it again
+        // while it is still telling us about the sign-in.
+        setTimeout(loadExpenses, 0);
+      }
+    }
+
+    // Turns a sign-in error from Supabase into simple words.
+    function explainSignInError(error) {
+      if (error.code === "invalid_credentials") {
+        return "Wrong email or password. Please check both and try again.";
+      }
+      if (error.code === "email_not_confirmed") {
+        return "This email has not been confirmed yet. Confirm the user in your Supabase dashboard.";
+      }
+      if (error.status === 429) {
+        return "Too many tries. Please wait a few minutes and try again.";
+      }
+      if (error.name === "AuthRetryableFetchError") {
+        return "Could not reach Supabase. Check your internet and try again.";
+      }
+      return "Could not sign in. Please try again.";
+    }
+
+    async function signIn(event) {
+      event.preventDefault(); // Stops the page from reloading.
+      setText(signInMessage, "");
+      signInButton.disabled = true;
+      signInButton.textContent = "Signing in…";
+
+      try {
+        const { data, error } = await db.auth.signInWithPassword({
+          email: emailInput.value,
+          password: passwordInput.value
+        });
+        if (error) {
+          throw error;
+        }
+        showUser(data.user);
+      } catch (error) {
+        console.error(error);
+        setText(signInMessage, explainSignInError(error));
+      } finally {
+        signInButton.disabled = false;
+        signInButton.textContent = "Sign in";
+      }
+    }
+
+    async function signOut() {
+      setText(pageMessage, "");
+      signOutButton.disabled = true;
+      signOutButton.textContent = "Signing out…";
+
+      try {
+        // "local" signs out this browser only, not your other devices.
+        const { error } = await db.auth.signOut({ scope: "local" });
+        // Even with no internet, Supabase usually still signs out this browser.
+        // So it only failed if someone is still signed in on this page.
+        if (error && currentUserId !== null) {
+          throw error;
+        }
+        showUser(null);
+      } catch (error) {
+        console.error(error);
+        setText(pageMessage, "Could not sign out, so you are still signed in. Check your internet and try again.");
+      } finally {
+        signOutButton.disabled = false;
+        signOutButton.textContent = "Sign out";
+      }
+    }
+
     // ----- When the page opens -----
 
-    dateInput.value = getToday();
-    showSelectedPeriod();
+    // Our connection to Supabase. It is null if Supabase's code did not load.
+    const db = window.supabase
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY)
+      : null;
+
+    if (db) {
+      signInForm.addEventListener("submit", signIn);
+      signOutButton.addEventListener("click", signOut);
+      tryAgainButton.addEventListener("click", loadExpenses);
+
+      // Supabase calls this when the page opens, and at every sign-in or sign-out.
+      db.auth.onAuthStateChange((event, session) => {
+        showUser(session ? session.user : null);
+      });
+    } else {
+      openingText.hidden = true;
+      setText(pageMessage, "Could not load Supabase, so the page cannot open. Check your internet and refresh.");
+    }
   </script>
 </body>
 </html>
