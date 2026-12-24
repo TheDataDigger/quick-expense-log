@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quick Expense Log</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 24px 16px;
+      background: #f3f5f4;
+      color: #1d2b26;
+      font-family: system-ui, "Segoe UI", sans-serif;
+      line-height: 1.5;
+    }
+
+    main {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      margin: 0 0 16px;
+      font-size: 1.75rem;
+    }
+
+    h2 {
+      margin: 0 0 12px;
+      font-size: 1.15rem;
+    }
+
+    .card {
+      margin-bottom: 16px;
+      padding: 20px;
+      background: #ffffff;
+      border: 1px solid #d8dfdc;
+      border-radius: 10px;
+    }
+
+    /* Two columns on a wide screen, one column on a phone */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    .full-width {
+      grid-column: 1 / -1;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    input,
+    select {
+      width: 100%;
+      height: 44px;
+      padding: 8px 10px;
+      background: #ffffff;
+      color: inherit;
+      border: 1px solid #84938d;
+      border-radius: 6px;
+      font: inherit;
+    }
+
+    input:focus-visible,
+    select:focus-visible {
+      outline: 3px solid #8fcbb3;
+      border-color: #17694c;
+    }
+
+    button {
+      height: 44px;
+      padding: 8px 20px;
+      background: #17694c;
+      color: #ffffff;
+      border: 0;
+      border-radius: 6px;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #10513a;
+    }
+
+    button:focus-visible {
+      outline: 3px solid #8fcbb3;
+    }
+
+    #message {
+      margin: 12px 0 0;
+      color: #a32020;
+      font-weight: 600;
+    }
+
+    /* Makes sure anything marked "hidden" really is hidden */
+    [hidden] {
+      display: none !important;
+    }
+
+    .view-bar {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 16px;
+      padding: 4px;
+      background: #e8eeeb;
+      border-radius: 8px;
+    }
+
+    .view-button {
+      flex: 1 1 auto;
+      height: 40px;
+      padding: 4px;
+      background: transparent;
+      color: #1d2b26;
+      font-size: 0.9rem;
+    }
+
+    .view-button:hover {
+      background: #d5e2dc;
+    }
+
+    .view-button[aria-pressed="true"] {
+      background: #17694c;
+      color: #ffffff;
+    }
+
+    .period-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .period-bar h2 {
+      margin: 0;
+      text-align: center;
+    }
+
+    .period-button {
+      padding: 8px 14px;
+      background: #ffffff;
+      color: #17694c;
+      border: 1px solid #17694c;
+    }
+
+    .period-button:hover {
+      background: #e8f3ee;
+    }
+
+    .period-total {
+      margin: 16px 0 0;
+      text-align: center;
+    }
+
+    #period-total {
+      display: block;
+      font-size: 2rem;
+      font-weight: 700;
+      line-height: 1.2;
+      overflow-wrap: anywhere;
+    }
+
+    /* Two boxes side by side on a wide screen, stacked on a phone */
+    .totals-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0 16px;
+    }
+
+    .bar-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    /* The whole row reacts to the mouse, so small bars are easy to reach */
+    .bar-row {
+      position: relative;
+      padding: 8px 6px;
+      border-radius: 6px;
+      cursor: default;
+    }
+
+    .bar-row:hover,
+    .bar-row:focus {
+      background: #e8f3ee;
+    }
+
+    .bar-row:focus {
+      outline: 2px solid #17694c;
+    }
+
+    .bar-text {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 4px;
+    }
+
+    .bar-share {
+      font-weight: 600;
+    }
+
+    .bar {
+      min-width: 3px;
+      height: 14px;
+      background: #17694c;
+      border-radius: 0 4px 4px 0;
+    }
+
+    /* The box with the amount. It stays hidden until you hover, tap or press Tab */
+    .bar-tip {
+      position: absolute;
+      bottom: calc(100% + 2px);
+      left: 0;
+      z-index: 1;
+      max-width: 100%;
+      padding: 6px 10px;
+      background: #1d2b26;
+      color: #ffffff;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      overflow-wrap: anywhere;
+      pointer-events: none;
+      visibility: hidden;
+    }
+
+    .bar-row:hover .bar-tip,
+    .bar-row:focus .bar-tip {
+      visibility: visible;
+    }
+
+    #change {
+      margin: 8px 0 0;
+      color: #55645e;
+      text-align: center;
+    }
+
+    #change.more {
+      color: #a32020;
+      font-weight: 600;
+    }
+
+    #change.less {
+      color: #17694c;
+      font-weight: 600;
+    }
+
+    #expense-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .expense {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px 0;
+      border-top: 1px solid #d8dfdc;
+    }
+
+    /* Lets a very long note wrap instead of pushing the amount off the page */
+    .expense-info {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .expense-title,
+    .expense-amount {
+      font-weight: 600;
+    }
+
+    .expense-amount {
+      white-space: nowrap;
+    }
+
+    .expense-side {
+      flex-shrink: 0;
+      text-align: right;
+    }
+
+    .delete-button {
+      height: 36px;
+      margin-top: 6px;
+      padding: 4px 12px;
+      background: #ffffff;
+      color: #a32020;
+      border: 1px solid #a32020;
+      font-size: 0.9rem;
+    }
+
+    .delete-button:hover {
+      background: #fbeaea;
+    }
+
+    .expense-details {
+      color: #55645e;
+      font-size: 0.9rem;
+    }
+
+    @media (max-width: 520px) {
+      .form-grid,
+      .totals-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .period-button {
+        padding: 8px;
+        font-size: 0.9rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Quick Expense Log</h1>
+
+    <section class="card">
+      <h2>Add an expense</h2>
+
+      <form id="expense-form">
+        <div class="form-grid">
+          <div>
+            <label for="amount">Amount (₹)</label>
+            <input id="amount" type="number" min="0.01" max="999999999" step="0.01" inputmode="decimal" placeholder="0.00" required>
+          </div>
+
+          <div>
+            <label for="date">Date</label>
+            <input id="date" type="date" min="2000-01-01" max="9999-12-31" required>
+          </div>
+
+          <div>
+            <label for="category">Category</label>
+            <select id="category" required>
+              <option value="">Choose a category</option>
+              <option>Food</option>
+              <option>Groceries</option>
+              <option>Transport</option>
+              <option>Rent</option>
+              <option>Bills</option>
+              <option>Shopping</option>
+              <option>Health</option>
+              <option>Entertainment</option>
+              <option>Other</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="mode">Mode of payment</label>
+            <select id="mode" required>
+              <option value="">Choose a mode</option>
+              <option>UPI</option>
+              <option>Cash</option>
+              <option>Credit Card</option>
+              <option>Debit Card</option>
+              <option>Net Banking</option>
+            </select>
+          </div>
+
+          <div class="full-width">
+            <label for="note">Note (optional)</label>
+            <input id="note" type="text" maxlength="100" placeholder="e.g. Lunch with a friend">
+          </div>
+
+          <div class="full-width">
+            <button type="submit">Add expense</button>
+          </div>
+        </div>
+      </form>
+
+      <p id="message" role="alert" hidden></p>
+    </section>
+
+    <section class="card">
+      <div class="view-bar" role="group" aria-label="Show totals by">
+        <button class="view-button" type="button" data-view="day">Day</button>
+        <button class="view-button" type="button" data-view="week">Week</button>
+        <button class="view-button" type="button" data-view="month">Month</button>
+        <button class="view-button" type="button" data-view="quarter">Quarter</button>
+        <button class="view-button" type="button" data-view="year">Year</button>
+      </div>
+
+      <div class="period-bar">
+        <button id="previous-period" class="period-button" type="button">Previous</button>
+        <h2 id="period-name" aria-live="polite"></h2>
+        <button id="next-period" class="period-button" type="button">Next</button>
+      </div>
+      <p class="period-total">
+        Total spent
+        <strong id="period-total">–</strong>
+      </p>
+      <p id="change" hidden></p>
+    </section>
+
+    <div id="totals" class="totals-grid" hidden>
+      <section class="card">
+        <h2>By category</h2>
+        <ul id="category-totals" class="bar-list"></ul>
+      </section>
+
+      <section class="card">
+        <h2>By mode of payment</h2>
+        <ul id="mode-totals" class="bar-list"></ul>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2>Expenses</h2>
+      <p id="empty-text">No expenses in this period.</p>
+      <ul id="expense-list"></ul>
+    </section>
+  </main>
+
+  <script>
+    // The name our data is saved under in the browser.
+    const STORAGE_KEY = "quick-expense-log";
+
+    const form = document.getElementById("expense-form");
+    const amountInput = document.getElementById("amount");
+    const dateInput = document.getElementById("date");
+    const categoryInput = document.getElementById("category");
+    const modeInput = document.getElementById("mode");
+    const noteInput = document.getElementById("note");
+    const message = document.getElementById("message");
+    const emptyText = document.getElementById("empty-text");
+    const expenseList = document.getElementById("expense-list");
+    const periodName = document.getElementById("period-name");
+    const periodTotal = document.getElementById("period-total");
+    const change = document.getElementById("change");
+    const totals = document.getElementById("totals");
+    const categoryTotals = document.getElementById("category-totals");
+    const modeTotals = document.getElementById("mode-totals");
+
+    const viewButtons = document.querySelectorAll(".view-button");
+
+    // What is on screen: the kind of period, and one date inside that period.
+    // The page starts on this month.
+    let viewType = "month";
+    let anchorDate = getToday();
+
+    // ----- Small helpers -----
+
+    // Turns a JavaScript date into text, like "2026-01-31".
+    function toDateText(date) {
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, "0");
+      const day = String(date.getDate()).padStart(2, "0");
+      return `${year}-${month}-${day}`;
+    }
+
+    // Turns text like "2026-01-31" into a JavaScript date.
+    function toDate(dateText) {
+      const [year, month, day] = dateText.split("-").map(Number);
+      return new Date(year, month - 1, day); // JavaScript counts months from 0.
+    }
+
+    // Gives today's date as text, using your computer's clock.
+    function getToday() {
+      return toDateText(new Date());
+    }
+
+    // Moves a date forward, or back if days is a minus number.
+    function addDays(dateText, days) {
+      const date = toDate(dateText);
+      date.setDate(date.getDate() + days);
+      return toDateText(date);
+    }
+
+    // Turns paise into rupee text: 12500000 becomes "₹1,25,000.00".
+    function formatRupees(paise) {
+      return (paise / 100).toLocaleString("en-IN", {
+        style: "currency",
+        currency: "INR"
+      });
+    }
+
+    // Turns "2026-01-31" into "31 Jan 2026".
+    function formatDate(dateText) {
+      return toDate(dateText).toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+        year: "numeric"
+      });
+    }
+
+    // Writes two dates in a short way, like "21–27 Dec 2026".
+    // The month and year are not repeated when they are the same.
+    function formatRange(start, end) {
+      const [startDay, startMonth, startYear] = formatDate(start).split(" ");
+      const [, endMonth, endYear] = formatDate(end).split(" ");
+
+      if (start === end) {
+        return formatDate(end);
+      }
+      if (startYear !== endYear) {
+        return `${formatDate(start)} – ${formatDate(end)}`;
+      }
+      if (startMonth !== endMonth) {
+        return `${startDay} ${startMonth} – ${formatDate(end)}`;
+      }
+      return `${startDay}–${formatDate(end)}`;
+    }
+
+    // Adds up the amounts of all expenses in a list. The answer is in paise.
+    function addUp(expenses) {
+      return expenses.reduce((total, expense) => total + expense.amountPaise, 0);
+    }
+
+    // Shows a problem under the form. Empty text hides it.
+    function showMessage(text) {
+      message.textContent = text;
+      message.hidden = text === "";
+    }
+
+    // ----- Working out periods -----
+
+    // Finds the period that holds a date. Gives its first day, last day and name.
+    function getPeriod(type, dateText) {
+      const date = toDate(dateText);
+      const year = date.getFullYear();
+      const month = date.getMonth(); // 0 is January, 11 is December.
+
+      if (type === "day") {
+        const weekday = date.toLocaleDateString("en-IN", { weekday: "short" });
+        return { start: dateText, end: dateText, name: `${weekday}, ${formatDate(dateText)}` };
+      }
+
+      if (type === "week") {
+        // getDay() gives 0 for Sunday. This turns Monday into 0 and Sunday into 6.
+        const daysSinceMonday = (date.getDay() + 6) % 7;
+        const start = addDays(dateText, -daysSinceMonday);
+        const end = addDays(start, 6);
+        return { start, end, name: formatRange(start, end) };
+      }
+
+      // Month, quarter and year are all a number of whole months.
+      let firstMonth = month;
+      let monthCount = 1;
+      let name = date.toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+
+      if (type === "quarter") {
+        const quarter = Math.floor(month / 3); // 0, 1, 2 or 3
+        firstMonth = quarter * 3;
+        monthCount = 3;
+        name = `${["Jan–Mar", "Apr–Jun", "Jul–Sep", "Oct–Dec"][quarter]} ${year}`;
+      } else if (type === "year") {
+        firstMonth = 0;
+        monthCount = 12;
+        name = String(year);
+      }
+
+      return {
+        start: toDateText(new Date(year, firstMonth, 1)),
+        // Day 0 of a month means the last day of the month before it.
+        end: toDateText(new Date(year, firstMonth + monthCount, 0)),
+        name
+      };
+    }
+
+    // Dates like "2026-01-31" can be compared as text.
+    function isInPeriod(dateText, period) {
+      return dateText >= period.start && dateText <= period.end;
+    }
+
+    // Decides which dates to compare for the % change.
+    // Gives null if the period on screen has not started yet.
+    function getComparison(type, period) {
+      const today = getToday();
+      if (today < period.start) {
+        return null;
+      }
+
+      const previous = getPeriod(type, addDays(period.start, -1));
+      if (today >= period.end) {
+        // The period is finished, or today is its last day: compare in full.
+        return { current: period, previous, unfinished: false };
+      }
+
+      // The period is still running, so stop at the same place in the previous one.
+      let previousEnd;
+      if (type === "week") {
+        previousEnd = addDays(today, -7);
+      } else {
+        const start = toDate(period.start);
+        const now = toDate(today);
+        const previousStart = toDate(previous.start);
+        const year = previousStart.getFullYear();
+        const month = previousStart.getMonth() + (now.getMonth() - start.getMonth());
+        // Some months are shorter. For example, 30 March stops at 28 February.
+        const lastDay = new Date(year, month + 1, 0).getDate();
+        previousEnd = toDateText(new Date(year, month, Math.min(now.getDate(), lastDay)));
+      }
+
+      return {
+        current: { start: period.start, end: today },
+        previous: {
+          start: previous.start,
+          end: previousEnd,
+          name: formatRange(previous.start, previousEnd)
+        },
+        unfinished: true
+      };
+    }
+
+    // Shows the period's name and marks the chosen view button.
+    function showPeriodName() {
+      periodName.textContent = getPeriod(viewType, anchorDate).name;
+      for (const button of viewButtons) {
+        button.setAttribute("aria-pressed", String(button.dataset.view === viewType));
+      }
+    }
+
+    // ----- Saving and loading -----
+
+    // Reads the saved list. Gives an error if the saved data is damaged.
+    function loadExpenses() {
+      const savedText = localStorage.getItem(STORAGE_KEY);
+      if (savedText === null) {
+        return [];
+      }
+      const expenses = JSON.parse(savedText);
+      if (!Array.isArray(expenses)) {
+        throw new Error("Saved data is not a list");
+      }
+      return expenses;
+    }
+
+    function saveExpenses(expenses) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(expenses));
+    }
+
+    // ----- Showing the list -----
+
+    function makeElement(tag, className, text) {
+      const element = document.createElement(tag);
+      element.className = className;
+      element.textContent = text; // Shown as plain text, never run as code.
+      return element;
+    }
+
+    // Draws a bar graph with one bar per group, biggest first.
+    // field is "category" or "mode": the part of the expense we group by.
+    function showGraph(listElement, expenses, field) {
+      const groups = new Map();
+      for (const expense of expenses) {
+        const name = expense[field];
+        const totalSoFar = groups.get(name) || 0;
+        groups.set(name, totalSoFar + expense.amountPaise);
+      }
+
+      const sorted = [...groups].sort((a, b) => b[1] - a[1]);
+      const total = addUp(expenses);
+
+      listElement.replaceChildren();
+      for (const [name, paise] of sorted) {
+        const percent = Math.round(paise / total * 100);
+        const share = percent === 0 ? "<1%" : `${percent}%`;
+        const details = `${name}: ${formatRupees(paise)}, ${share} of total`;
+
+        const text = makeElement("div", "bar-text", "");
+        text.append(makeElement("span", "", name), makeElement("span", "bar-share", share));
+
+        // The biggest bar is full width. The others are drawn compared to it.
+        const bar = makeElement("div", "bar", "");
+        bar.style.width = `${paise / sorted[0][1] * 100}%`;
+
+        const row = makeElement("div", "bar-row", "");
+        row.tabIndex = 0; // Lets you reach the bar with the Tab key or a tap.
+        row.setAttribute("role", "img");
+        row.setAttribute("aria-label", details); // Read out by screen readers.
+        row.append(text, bar, makeElement("div", "bar-tip", details));
+
+        const item = makeElement("li", "", "");
+        item.append(row);
+        listElement.append(item);
+      }
+    }
+
+    // Shows how much more or less was spent than in the previous period.
+    function showChange(expenses, period) {
+      const comparison = getComparison(viewType, period);
+      change.className = "";
+      change.hidden = comparison === null;
+      if (comparison === null) {
+        return;
+      }
+
+      const { current, previous, unfinished } = comparison;
+      const now = addUp(expenses.filter((expense) => isInPeriod(expense.date, current)));
+      const before = addUp(expenses.filter((expense) => isInPeriod(expense.date, previous)));
+
+      if (before === 0) {
+        // We cannot divide by zero, so there is no % to show.
+        change.textContent = `No spending in ${previous.name} to compare with`;
+        return;
+      }
+
+      // % change = difference ÷ old amount × 100, with at most one decimal place.
+      const percent = Math.round(Math.abs(now - before) / before * 1000) / 10;
+      let text;
+      if (now === before) {
+        text = "Same as";
+      } else if (percent === 0) {
+        text = "Almost the same as";
+      } else if (now > before) {
+        text = `▲ ${percent.toLocaleString("en-IN")}% more than`;
+        change.className = "more";
+      } else {
+        text = `▼ ${percent.toLocaleString("en-IN")}% less than`;
+        change.className = "less";
+      }
+
+      let note = "";
+      if (unfinished) {
+        // If some expenses have a future date, also show the amount up to today.
+        const all = addUp(expenses.filter((expense) => isInPeriod(expense.date, period)));
+        note = all === now ? "Up to today: " : `Up to today (${formatRupees(now)}): `;
+      }
+
+      change.textContent = `${note}${text} ${previous.name} (${formatRupees(before)})`;
+    }
+
+    // Shows the totals and the list for the selected period only.
+    function showExpenses(expenses) {
+      const period = getPeriod(viewType, anchorDate);
+      const inPeriod = expenses.filter((expense) => isInPeriod(expense.date, period));
+
+      showPeriodName();
+      periodTotal.textContent = formatRupees(addUp(inPeriod));
+      showChange(expenses, period);
+      totals.hidden = inPeriod.length === 0;
+      showGraph(categoryTotals, inPeriod, "category");
+      showGraph(modeTotals, inPeriod, "mode");
+
+      // Newest date first. For the same date, the last one added comes first.
+      const sorted = [...inPeriod].reverse();
+      sorted.sort((a, b) => b.date.localeCompare(a.date));
+
+      expenseList.replaceChildren();
+      emptyText.hidden = sorted.length > 0;
+
+      for (const expense of sorted) {
+        const info = makeElement("div", "expense-info", "");
+        info.append(
+          makeElement("div", "expense-title", expense.category),
+          makeElement("div", "expense-details", `${formatDate(expense.date)} · ${expense.mode}`)
+        );
+        if (expense.note !== "") {
+          info.append(makeElement("div", "expense-details", expense.note));
+        }
+
+        const deleteButton = makeElement("button", "delete-button", "Delete");
+        deleteButton.type = "button";
+        // Tells screen reader users which expense this button deletes.
+        deleteButton.setAttribute(
+          "aria-label",
+          `Delete ${expense.category}, ${formatRupees(expense.amountPaise)}, ${formatDate(expense.date)}`
+        );
+        deleteButton.addEventListener("click", () => deleteExpense(expense));
+
+        const side = makeElement("div", "expense-side", "");
+        side.append(
+          makeElement("div", "expense-amount", formatRupees(expense.amountPaise)),
+          deleteButton
+        );
+
+        const row = makeElement("li", "expense", "");
+        row.append(info, side);
+        expenseList.append(row);
+      }
+    }
+
+    // ----- Adding an expense -----
+
+    // The browser checks the required boxes first. This runs only if they are fine.
+    form.addEventListener("submit", (event) => {
+      event.preventDefault(); // Stops the page from reloading.
+
+      const newExpense = {
+        id: `${Date.now()}-${Math.random()}`,
+        amountPaise: Math.round(Number(amountInput.value) * 100),
+        category: categoryInput.value,
+        date: dateInput.value,
+        note: noteInput.value.trim(),
+        mode: modeInput.value
+      };
+
+      try {
+        // Read the latest list first, in case the page is open in two tabs.
+        const expenses = loadExpenses();
+        expenses.push(newExpense);
+        saveExpenses(expenses);
+        anchorDate = newExpense.date; // Jump to the period with this expense.
+        showExpenses(expenses);
+      } catch (error) {
+        console.error(error);
+        showMessage("This expense was not saved. Your browser's saved data could not be read or updated.");
+        return; // Keep what was typed in the form.
+      }
+
+      showMessage("");
+      form.reset();
+      dateInput.value = getToday();
+      amountInput.focus();
+    });
+
+    // ----- Deleting an expense -----
+
+    function deleteExpense(expense) {
+      const question = `Are you sure you want to delete this expense?\n\n` +
+        `${expense.category}, ${formatRupees(expense.amountPaise)}, ${formatDate(expense.date)}`;
+      if (!confirm(question)) {
+        return; // You clicked Cancel, so nothing changes.
+      }
+
+      try {
+        // Keep every expense except the one with this id.
+        const remaining = loadExpenses().filter((item) => item.id !== expense.id);
+        saveExpenses(remaining);
+        showExpenses(remaining);
+        showMessage("");
+      } catch (error) {
+        console.error(error);
+        showMessage("This expense was not deleted. Your browser's saved data could not be read or updated.");
+      }
+    }
+
+    // ----- Changing the period -----
+
+    // Reads the saved expenses and shows the selected period.
+    function showSelectedPeriod() {
+      try {
+        showExpenses(loadExpenses());
+        showMessage("");
+      } catch (error) {
+        console.error(error);
+        showPeriodName();
+        periodTotal.textContent = "–";
+        change.hidden = true;
+        totals.hidden = true;
+        expenseList.replaceChildren();
+        emptyText.hidden = true;
+        showMessage("Your saved expenses could not be read. Nothing has been deleted or changed.");
+      }
+    }
+
+    // step is -1 for the previous period and 1 for the next period.
+    function changePeriod(step) {
+      const period = getPeriod(viewType, anchorDate);
+      // The day just before this period, or the day just after it.
+      const nearbyDate = step < 0 ? addDays(period.start, -1) : addDays(period.end, 1);
+      anchorDate = getPeriod(viewType, nearbyDate).start;
+      showSelectedPeriod();
+    }
+
+    // newType is "day", "week", "month", "quarter" or "year".
+    function changeView(newType) {
+      const period = getPeriod(viewType, anchorDate);
+      // Stay on today if it is on screen. If not, use the first day on screen.
+      anchorDate = isInPeriod(getToday(), period) ? getToday() : period.start;
+      viewType = newType;
+      showSelectedPeriod();
+    }
+
+    document.getElementById("previous-period").addEventListener("click", () => changePeriod(-1));
+    document.getElementById("next-period").addEventListener("click", () => changePeriod(1));
+
+    for (const button of viewButtons) {
+      button.addEventListener("click", () => changeView(button.dataset.view));
+    }
+
+    // ----- When the page opens -----
+
+    dateInput.value = getToday();
+    showSelectedPeriod();
+  </script>
+</body>
+</html>
