@@ -160,6 +160,29 @@
       flex-shrink: 0;
     }
 
+    /* The Speak button and the language list, side by side */
+    .voice-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .voice-row select {
+      width: auto;
+    }
+
+    #mic-button.listening {
+      background: #a32020;
+      color: #ffffff;
+      border-color: #a32020;
+    }
+
+    .voice-note {
+      margin: 4px 0 0;
+      color: #55645e;
+      font-size: 0.85rem;
+    }
+
     #describe-message,
     #ask-message {
       margin: 8px 0 0;
@@ -497,6 +520,17 @@
             <input id="describe" type="text" maxlength="200" autocomplete="off" placeholder="e.g. auto 80 rupees yesterday by UPI" required>
             <button id="describe-button" type="submit">Fill the form</button>
           </div>
+          <!-- Speaking only puts words in the box above. Hidden if the browser cannot do it. -->
+          <div id="voice" hidden>
+            <div class="voice-row">
+              <button id="mic-button" class="outline-button" type="button">🎤 Speak</button>
+              <select id="voice-language" aria-label="Language you will speak" autocomplete="off">
+                <option value="en-IN">English</option>
+                <option value="hi-IN">हिन्दी (Hindi)</option>
+              </select>
+            </div>
+            <p class="voice-note">Your browser may send your voice to an online service to turn it into text.</p>
+          </div>
           <p id="describe-message" role="status" hidden></p>
         </form>
 
@@ -672,6 +706,9 @@
     const describeInput = document.getElementById("describe");
     const describeButton = document.getElementById("describe-button");
     const describeMessage = document.getElementById("describe-message");
+    const voiceBox = document.getElementById("voice");
+    const micButton = document.getElementById("mic-button");
+    const voiceLanguage = document.getElementById("voice-language");
     const askForm = document.getElementById("ask-form");
     const askInput = document.getElementById("ask");
     const askButton = document.getElementById("ask-button");
@@ -1199,6 +1236,7 @@
       showDescribeMessage("", false);
       describeButton.disabled = true;
       describeButton.textContent = "Filling…";
+      micButton.disabled = true;
       addButton.disabled = true;
 
       try {
@@ -1230,9 +1268,176 @@
       } finally {
         describeButton.disabled = false;
         describeButton.textContent = "Fill the form";
+        micButton.disabled = false;
         addButton.disabled = false;
       }
     });
+
+    // ----- Speaking instead of typing -----
+
+    // The browser's own speech tool. Some browsers use the older "webkit" name,
+    // and some do not have it at all.
+    const SpeechTool = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const VOICE_LANGUAGE_KEY = "quick-expense-log-voice-language";
+
+    // What to say for each problem the browser can report.
+    const MIC_BLOCKED = "The microphone is blocked. Allow it for this page in your browser's settings, or type instead.";
+    const VOICE_PROBLEMS = {
+      "not-allowed": MIC_BLOCKED,
+      "service-not-allowed": MIC_BLOCKED,
+      "audio-capture": "No working microphone was found. Please type instead.",
+      "network": "Could not reach the speech service. Check your internet, or type instead.",
+      "language-not-supported": "Your browser cannot listen in this language. Try the other one, or type instead."
+    };
+    const VOICE_FAILED = "Speaking did not work. Please type instead.";
+
+    let speech = null; // The speech tool while it is in use. If not, null.
+    let finishTimer;
+    let stopListening; // What the Stop button does.
+
+    // Puts the buttons back to normal and shows how it went.
+    function endListening(text, isProblem) {
+      clearTimeout(finishTimer);
+      speech = null;
+      micButton.classList.remove("listening");
+      micButton.textContent = "🎤 Speak";
+      micButton.disabled = false;
+      describeButton.disabled = false;
+      showDescribeMessage(text, isProblem);
+    }
+
+    // Stops at once and ignores anything that was not in the box yet.
+    function cancelListening() {
+      if (speech) {
+        const oldSpeech = speech;
+        endListening("", false);
+        oldSpeech.abort();
+      }
+    }
+
+    function startListening() {
+      const thisSpeech = new SpeechTool();
+      const textBefore = describeInput.value.trim();
+      let heard = "";
+      let isTooLong = false;
+      let problem = "";
+
+      // Shows the result once the browser has finished.
+      function finish() {
+        if (speech !== thisSpeech) {
+          return; // This one was cancelled.
+        }
+        if (problem !== "" && problem !== "no-speech" && problem !== "aborted") {
+          endListening(VOICE_PROBLEMS[problem] ?? VOICE_FAILED, true);
+        } else if (heard === "") {
+          endListening("Nothing was heard. Please try again, or type instead.", true);
+        } else {
+          const cut = isTooLong ? `Only the first ${describeInput.maxLength} characters were kept. ` : "";
+          endListening(`${cut}Please check the words, then click Fill the form.`, false);
+        }
+      }
+
+      // The last words can take a moment. Give up if the browser never finishes.
+      function waitForEnd() {
+        micButton.disabled = true;
+        micButton.classList.remove("listening");
+        micButton.textContent = "Finishing…";
+        showDescribeMessage("Finishing…", false);
+        clearTimeout(finishTimer);
+        finishTimer = setTimeout(() => {
+          finish();
+          thisSpeech.abort();
+        }, 5000);
+      }
+
+      stopListening = () => {
+        waitForEnd();
+        thisSpeech.stop();
+      };
+
+      thisSpeech.lang = voiceLanguage.value;
+      thisSpeech.interimResults = true; // Shows words while you are still talking.
+      thisSpeech.continuous = false; // Stops by itself after a short silence.
+
+      // Runs when the microphone is really on, so after you click Allow.
+      thisSpeech.addEventListener("start", () => {
+        if (speech === thisSpeech) {
+          micButton.classList.add("listening");
+          showDescribeMessage("Listening… Tap Stop when you are done.", false);
+        }
+      });
+
+      // Runs again and again as the browser understands more words.
+      thisSpeech.addEventListener("result", (event) => {
+        if (speech !== thisSpeech) {
+          return;
+        }
+        heard = [...event.results].map((result) => result[0].transcript).join(" ")
+          .replace(/\s+/g, " ").trim();
+        const text = `${textBefore} ${heard}`.trim();
+        // The box's own limit works only for typing, so cut the text here.
+        describeInput.value = text.slice(0, describeInput.maxLength);
+        describeInput.scrollLeft = describeInput.scrollWidth; // Show the newest words.
+        isTooLong = text.length > describeInput.maxLength;
+        if (isTooLong && !micButton.disabled) {
+          stopListening();
+        }
+      });
+
+      thisSpeech.addEventListener("error", (event) => {
+        if (speech === thisSpeech) {
+          problem = event.error;
+          waitForEnd();
+        }
+      });
+      thisSpeech.addEventListener("end", finish);
+
+      speech = thisSpeech;
+      micButton.textContent = "Stop";
+      describeButton.disabled = true; // Do not send half a sentence to the AI.
+      showDescribeMessage("Starting… Allow the microphone if your browser asks.", false);
+      try {
+        thisSpeech.start();
+      } catch (error) {
+        console.error(error);
+        endListening(VOICE_FAILED, true);
+      }
+    }
+
+    if (SpeechTool) {
+      voiceBox.hidden = false;
+
+      // Use the language you chose last time. English if there is none.
+      try {
+        if (localStorage.getItem(VOICE_LANGUAGE_KEY) === "hi-IN") {
+          voiceLanguage.value = "hi-IN";
+        }
+      } catch (error) {
+        console.error(error); // Some browsers block saving. Speaking still works.
+      }
+
+      voiceLanguage.addEventListener("change", () => {
+        cancelListening();
+        try {
+          localStorage.setItem(VOICE_LANGUAGE_KEY, voiceLanguage.value);
+        } catch (error) {
+          console.error(error);
+        }
+      });
+
+      micButton.addEventListener("click", () => {
+        if (!speech) {
+          startListening();
+        } else if (micButton.classList.contains("listening")) {
+          stopListening();
+        } else {
+          cancelListening(); // The microphone was not on yet.
+        }
+      });
+
+      // Typing always wins: stop listening and keep what you typed.
+      describeInput.addEventListener("input", cancelListening);
+    }
 
     // ----- Asking about your expenses -----
 
@@ -1336,10 +1541,12 @@
       event.preventDefault(); // Stops the page from reloading.
 
       const userId = currentUserId;
+      cancelListening();
       showMessage("");
       addButton.disabled = true; // Stops a double click from saving twice.
       addButton.textContent = "Saving…";
       describeButton.disabled = true;
+      micButton.disabled = true;
 
       try {
         // The database fills in user_id by itself.
@@ -1366,7 +1573,7 @@
 
         form.reset();
         dateInput.value = getToday();
-        describeForm.reset();
+        describeInput.value = "";
         showDescribeMessage("", false);
         amountInput.focus();
       } catch (error) {
@@ -1384,6 +1591,7 @@
         addButton.disabled = false;
         addButton.textContent = "Add expense";
         describeButton.disabled = false;
+        micButton.disabled = false;
       }
     });
 
@@ -1488,7 +1696,8 @@
       signInForm.reset(); // Do not leave the password in the box.
       form.reset();
       dateInput.value = getToday();
-      describeForm.reset();
+      cancelListening();
+      describeInput.value = "";
       showDescribeMessage("", false);
       askForm.reset();
       clearAnswer();
